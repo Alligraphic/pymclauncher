@@ -4,7 +4,7 @@ import json
 
 import helper
 
-JAVA_PATH = "javaw"  # or full path to java.exe
+JAVA_PATH = "javaw" if os.name == "nt" else "java"  # or full path to java.exe
 MC_DIR = os.path.abspath("./run/")
 MC_VERSION = "26.1.2"
 ASSET_INDEX = 30
@@ -19,10 +19,7 @@ def build_classpath(mc_version, modloader_version, mc_path=MC_DIR):
     with open(os.path.join(mc_path, "versions", modloader_version, f"libraries_{modloader_version}.json"), "r") as f:
         modloader_libraries = json.load(f)
 
-    classpath_seperator = ";" # TODO: check for os this works for windows only
-
-    classpath = classpath_seperator.join(list(set(mc_libraries + modloader_libraries)))
-    return classpath
+    return os.pathsep.join(dict.fromkeys(modloader_libraries + mc_libraries))
 
 
 def run_neo_forge(
@@ -30,7 +27,7 @@ def run_neo_forge(
         modloader_version,
         asset_index,
         mc_path=MC_DIR,
-        instance=MC_DIR,
+        instance=None,
         username='Player',
         client_token="00000000-0000-0000-0000-000000000000",
         java_path=JAVA_PATH,
@@ -43,30 +40,13 @@ def run_neo_forge(
     else:
         instance_path = os.path.join(mc_path, "versions", "instances", instance)
 
-    # options = {
-    #     "username": username,
-    # }
-    #
-    # command = minecraft_launcher_lib.command.get_minecraft_command(
-    #     modloader_version,
-    #     mc_path,
-    #     options
-    # )
-    #
-    # for line in command:
-    #     print(f'"{line}",')
-
-    if mc_version < "1.20":
-        java_path = "C:\\Program Files\\Java\\jdk-17\\bin\\javaw.exe" # Temporary fix
-
     command = [
         java_path,
         "--show-module-resolution",
         f"-Xmx{ram}G",
-        # "-XX:+UseZGC",
     ]
 
-    if "all the mods" in instance.lower():
+    if "all the mods" in (instance or "").lower():
         atm_args = [
             "-XX:+UnlockExperimentalVMOptions",
             "-XX:+UseG1GC",
@@ -103,16 +83,13 @@ def run_neo_forge(
 
     command = command + atm_args + classpath_arg + jvm_args + main_class + options + game_args
 
-    # for line in command:
-    #     print(f'"{line}",')
-
     env = os.environ.copy()
 
     # Force NVIDIA GPU
     env["SHIM_MCCOMPAT"] = "0x800000001"
     env["SHIM_RENDERING_MODE"] = "ENABLE"
 
-    subprocess.run(command, cwd=instance_path, env=env)
+    subprocess.run(command, cwd=instance_path, env=env, check=True)
 
 
 def main():

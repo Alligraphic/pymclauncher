@@ -99,14 +99,12 @@ def get_jvm_args(mc_path: str, version: str) -> list[str]:
         data = json.load(f)
     jvm_args = data["arguments"]["jvm"]
 
-    classpath_seperator = ";" # TODO: check for os this works for windows only
-
     for arg_idx in range(len(jvm_args)):
         jvm_args[arg_idx] = (
             jvm_args[arg_idx]
                 .replace("${version_name}", version)
                 .replace("${library_directory}", f"{os.path.join(mc_path, 'libraries')}")
-                .replace("${classpath_separator}", classpath_seperator)
+                .replace("${classpath_separator}", os.pathsep)
         )
 
     return jvm_args
