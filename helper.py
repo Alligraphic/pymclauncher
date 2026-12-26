@@ -1,10 +1,15 @@
 import json
 import os
 
+import tempfile
+from pathlib import Path
+
 import requests
 
 
 def choose(options: list[str]) -> int:
+    if not options:
+        raise ValueError("No available choices")
     for pos, text in enumerate(options):
         print(f"{pos + 1}: {text}")
 
@@ -29,30 +34,49 @@ def ask_yes_no(text: str) -> bool:
             print("Invalid answer. Use y or n.")
 
 
+def cached_file(path, expected_size=None):
+    path = Path(path)
+    if not path.is_file():
+        return False
+    size = path.stat().st_size
+    return size > 0 and (expected_size is None or size == expected_size)
+
+
+def _download(url, path, *, validate_json=False):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with requests.get(url, timeout=(10, 60), stream=True) as response:
+        response.raise_for_status()
+        temp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
+                temp = Path(output.name)
+                for chunk in response.iter_content(128 * 1024):
+                    output.write(chunk)
+            if validate_json:
+                json.loads(temp.read_bytes())
+            temp.replace(target)
+        finally:
+            if temp is not None:
+                temp.unlink(missing_ok=True)
+
+
 def download_file(url: str, path: str):
-    response = requests.get(url)
-    with open(path, "wb") as f:
-        f.write(response.content)
+    _download(url, path)
 
 
 def download_json(url: str, path: str):
-    response = requests.get(url)
-    json_data = response.json()
-    with open(path, "w") as f:
-        json.dump(json_data, f, indent=4)
+    _download(url, path, validate_json=True)
 
 
 def create_dir(path):
-    if not os.path.exists(path):
-        os.makedirs(path)
+    os.makedirs(path, exist_ok=True)
 
 
 def validate_mc_version(version: str | None, mc_path) -> bool:
-    if version is None:
+    if not version or version in (".", "..") or any(c in version for c in "/\\:"):
         return False
-    else:
-        # return true if the version folder exists
-        return os.path.exists(os.path.join(mc_path, "versions", version))
+    return (Path(mc_path) / "versions" / version / f"{version}.json").is_file()
 
 
 def get_expected_modloader_name(modloader: str, mc_version: str) -> str:

@@ -1,4 +1,3 @@
-import requests
 import os
 import json
 from tqdm import tqdm
@@ -8,17 +7,13 @@ import helper
 BASE_URL = "https://resources.download.minecraft.net"
 
 
-def download_asset(hash_value, mc_dir):
+def download_asset(hash_value, mc_dir, size=None):
     subdir = hash_value[:2]
     url = f"{BASE_URL}/{subdir}/{hash_value}"
 
     path = os.path.join(mc_dir, "assets", "objects", subdir, hash_value)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-
-    if not os.path.exists(path):
-        r = requests.get(url)
-        with open(path, "wb") as f:
-            f.write(r.content)
+    if not helper.cached_file(path, size):
+        helper.download_file(url, path)
 
 
 def download_assets(version, mc_dir):
@@ -37,7 +32,7 @@ def download_assets(version, mc_dir):
     objects = indexes["objects"]
     for obj in tqdm(objects.keys()):
         obj_hash = objects[obj]["hash"]
-        download_asset(obj_hash, mc_dir)
+        download_asset(obj_hash, mc_dir, objects[obj].get("size"))
 
 
 def main():
