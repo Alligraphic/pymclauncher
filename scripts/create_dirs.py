@@ -1,6 +1,6 @@
 import os
 
-from helper import create_dir
+from helper import MC_PATH, create_dir
 
 def create_dirs(mc_path):
     create_dir(mc_path)
@@ -16,4 +16,4 @@ def create_dirs(mc_path):
 
 
 if __name__ == "__main__":
-    create_dirs("./run/")
+    create_dirs(MC_PATH)

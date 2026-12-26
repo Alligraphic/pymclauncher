@@ -5,7 +5,7 @@ import json
 import helper
 
 JAVA_PATH = "javaw" if os.name == "nt" else "java"  # or full path to java.exe
-MC_DIR = os.path.abspath("./run/")
+MC_DIR = helper.MC_PATH
 MC_VERSION = "26.1.2"
 ASSET_INDEX = 30
 

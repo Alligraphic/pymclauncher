@@ -34,4 +34,4 @@ def get_instance_version(mc_path, instance_name):
 
 
 if __name__ == '__main__':
-    print(get_instance_list("./run/"))
+    print(get_instance_list(helper.MC_PATH))

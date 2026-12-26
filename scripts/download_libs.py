@@ -9,7 +9,7 @@ import helper
 
 
 MC_VERSION = "26.1.2"
-MC_PATH = os.path.abspath("./run/")
+MC_PATH = helper.MC_PATH
 NEO_FORGE_VERSION = "neoforge-26.1.2.64-beta"
 
 def library_allowed(library):

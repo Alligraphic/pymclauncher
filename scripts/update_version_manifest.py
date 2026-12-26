@@ -1,7 +1,7 @@
 import json
 import os
 
-from helper import choose, download_json
+from helper import MC_PATH, PROJECT_ROOT, choose, download_json
 
 
 VERSION_MANIFEST_URL = "https://launchermeta.mojang.com/mc/game/version_manifest.json"
@@ -10,13 +10,13 @@ VERSION_MANIFEST_URL = "https://launchermeta.mojang.com/mc/game/version_manifest
 # Downloads the manifest file
 def download_version_manifest():
     print(f"Downloading version manifest...")
-    download_json(VERSION_MANIFEST_URL, "version_manifest.json")
+    download_json(VERSION_MANIFEST_URL, PROJECT_ROOT / "version_manifest.json")
 
 
 def download_manifest(mc_path):
     download_version_manifest()
 
-    with open("version_manifest.json", "r") as f:
+    with open(PROJECT_ROOT / "version_manifest.json", "r") as f:
         all_versions = json.load(f)["versions"]
     versions = [v for v in all_versions if v["type"] == "release"][:50]
 
@@ -33,7 +33,7 @@ def download_manifest(mc_path):
 
 
 def main():
-    download_manifest("./run/")
+    download_manifest(MC_PATH)
 
 
 if __name__ == "__main__":

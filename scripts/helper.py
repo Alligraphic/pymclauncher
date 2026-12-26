@@ -7,6 +7,10 @@ from pathlib import Path
 import requests
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+MC_PATH = str(PROJECT_ROOT / "run")
+
+
 def choose(options: list[str]) -> int:
     if not options:
         raise ValueError("No available choices")

@@ -14,7 +14,7 @@ import mc_run
 import helper
 
 
-MC_PATH = os.path.abspath("./run/")
+MC_PATH = helper.MC_PATH
 
 
 def installed_versions():

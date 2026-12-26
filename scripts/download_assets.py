@@ -36,7 +36,7 @@ def download_assets(version, mc_dir):
 
 
 def main():
-    download_assets("26.1.2", "./run/")
+    download_assets("26.1.2", helper.MC_PATH)
 
 
 if __name__ == "__main__":
