@@ -17,13 +17,13 @@ def get_username_uuid(mc_path):
 def user_profile(mc_path):
     try:
         username, client_token = get_username_uuid(mc_path)
-        print(f"Username: {username}, Client Token: {client_token}")
+        print(f"Username: {username}")
     except FileNotFoundError:
         print("No user profile found. Please create one.")
         username = input("Enter your Minecraft username: ")
         create_user_profile(username, mc_path)
         print("User profile created successfully.")
         username, client_token = get_username_uuid(mc_path)
-        print(f"Username: {username}, Client Token: {client_token}")
+        print(f"Username: {username}")
 
     return username, client_token
