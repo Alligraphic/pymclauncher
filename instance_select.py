@@ -19,14 +19,16 @@ def get_instance_version(mc_path, instance_name):
         try:
             with open(os.path.join(instance_path, 'manifest.json'), 'r') as f:
                 data = json.load(f)
-            modloader = data['minecraft']['modLoaders'][0]['id']
+            loaders = data['minecraft']['modLoaders']
+            loader = next((item for item in loaders if item.get('primary')), loaders[0])
+            modloader = loader['id']
             mc_version = data['minecraft']['version']
 
             modloader = helper.get_expected_modloader_name(modloader, mc_version)
 
             return mc_version, modloader
-        except FileNotFoundError:
-            print("manifest.json not found for instance:", instance_name)
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            print("Missing or invalid manifest.json for instance:", instance_name)
 
     return None, None
 

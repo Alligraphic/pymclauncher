@@ -1,4 +1,7 @@
 import os
+from pathlib import Path
+import subprocess
+import requests
 import json
 
 import update_version_manifest
@@ -14,54 +17,48 @@ import helper
 MC_PATH = os.path.abspath("./run/")
 
 
-def new_version():
-    wants_download = helper.ask_yes_no("Do you want to download a new version of Minecraft?")
-
-    if not wants_download:
-        return wants_download
-
-    version = update_version_manifest.download_manifest(MC_PATH)
-
-    download_assets.download_assets(version, MC_PATH)
-    download_libs.download_libs(version, MC_PATH)
-
-    return wants_download
+def installed_versions():
+    versions = {}
+    for folder in sorted((Path(MC_PATH) / "versions").iterdir()):
+        if not helper.validate_mc_version(folder.name, MC_PATH):
+            continue
+        try:
+            data = json.loads((folder / f"{folder.name}.json").read_bytes())
+            if isinstance(data, dict):
+                versions[folder.name] = data
+        except (OSError, ValueError) as error:
+            print(f"Skipping {folder.name} ({error})")
+    return versions
 
 
 def select_mc_version():
-    mc_versions = [
-        d for d in os.listdir(os.path.join(MC_PATH, "versions"))
-        if os.path.isdir(os.path.join(MC_PATH, "versions", d)) and d[0].isdigit()
-    ]
-
-    if not mc_versions:
-        print("No Minecraft versions found")
-        if not new_version():
-            print("Please download a version of Minecraft to continue")
-            return None
-
-    mc_version = mc_versions[helper.choose(mc_versions)]
-
-    if not os.path.exists(os.path.join(MC_PATH, "versions", mc_version, f"{mc_version}.jar")):
-        with open(os.path.join(MC_PATH, "versions", mc_version, f"{mc_version}.json"), "r") as f:
-            jar_url = json.load(f)["downloads"]["client"]["url"]
-        print(f"Downloading {mc_version}.jar...")
-        helper.download_file(jar_url, os.path.join(MC_PATH, "versions", mc_version, f"{mc_version}.jar"))
-
-    return mc_version
+    versions = [name for name, data in installed_versions().items()
+                if not data.get("inheritsFrom") and "client" in data.get("downloads", {})]
+    if not versions:
+        print("No Minecraft versions installed.")
+        return None
+    return versions[helper.choose(versions)]
 
 
 def select_neoforge_version(mc_version):
-    neoforge_versions = [
-        d for d in os.listdir(os.path.join(MC_PATH, "versions"))
-        if os.path.isdir(os.path.join(MC_PATH, "versions", d)) and d.startswith("neoforge") and mc_version in d
-    ]
-    if not neoforge_versions:
-        print("No neoforge versions found")
-        print("Please Install a neoforge version")
-        return None
+    loaders = [name for name, data in installed_versions().items()
+               if data.get("inheritsFrom") == mc_version
+               and (name.startswith("neoforge-") or "-forge-" in name)]
+    if not loaders:
+        raise SystemExit(f"Install Forge or NeoForge for Minecraft {mc_version} first.")
+    return loaders[helper.choose(loaders)]
 
-    return neoforge_versions[helper.choose(neoforge_versions)]
+
+def prepare_version(version):
+    folder = Path(MC_PATH) / "versions" / version
+    data = json.loads((folder / f"{version}.json").read_bytes())
+    client = data["downloads"]["client"]
+    jar = folder / f"{version}.jar"
+    if not helper.cached_file(jar, client.get("size")):
+        helper.download_file(client["url"], jar)
+    download_assets.download_assets(version, MC_PATH)
+    download_libs.download_libs(version, MC_PATH)
+    return data["assetIndex"]["id"]
 
 
 def select_instance():
@@ -78,19 +75,20 @@ def select_instance():
 
 def get_mc_version() -> tuple[str, str, str | None]:
     mc_version, modloader, instance = select_instance()
-    if not mc_version or not modloader:
+    if instance and (not mc_version or not modloader):
+        raise SystemExit(f"Cannot load instance {instance}.")
+    if not instance:
         mc_version = select_mc_version()
+        if not mc_version:
+            raise SystemExit("Download a Minecraft version first.")
         modloader = select_neoforge_version(mc_version)
 
-    if not helper.validate_mc_version(mc_version, MC_PATH):
-        print(f"Invalid Minecraft version: {mc_version}", mc_version)
-        exit(1)
-
-    if not helper.validate_mc_version(modloader, MC_PATH):
-        print(f"Invalid Modloader version: {modloader}")
-        exit(1)
-
-    return str(mc_version), str(modloader), instance
+    versions = installed_versions()
+    if mc_version not in versions or modloader not in versions:
+        raise SystemExit(f"Install Minecraft {mc_version} and {modloader} first.")
+    if versions[modloader].get("inheritsFrom") != mc_version:
+        raise SystemExit(f"{modloader} is incompatible with {mc_version}.")
+    return mc_version, modloader, instance
 
 
 def main():
@@ -98,17 +96,23 @@ def main():
 
     username, client_token = create_user_profile.user_profile(MC_PATH)
 
-    new_version()
+    downloaded = None
+    if helper.ask_yes_no("Do you want to download a new version of Minecraft?"):
+        downloaded = update_version_manifest.download_manifest(MC_PATH)
+        asset_id = prepare_version(downloaded)
 
     mc_version, neoforge_version, instance = get_mc_version()
-
-    download_libs.download_libs(neoforge_version)
-
-    with open(os.path.join(MC_PATH, "versions", mc_version, f"{mc_version}.json"), "r") as f:
-        asset_id = json.load(f)["assets"]
+    if mc_version != downloaded:
+        asset_id = prepare_version(mc_version)
+    download_libs.download_libs(neoforge_version, MC_PATH)
 
     mc_run.run_neo_forge(mc_version, neoforge_version, asset_id, MC_PATH, instance, username, client_token)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"Java exited with code {error.returncode}") from None
+    except (OSError, requests.RequestException, ValueError, KeyError) as error:
+        raise SystemExit(f"Launch failed ({error})") from None
